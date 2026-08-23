@@ -21,11 +21,11 @@ func main() {
 		fmt.Println(c)
 	}(5, 3)
 
-	// nums = append(nums[:2], nums[2+1:]...)
-	// fmt.Println(nums)
+	nums = append(nums[:2], nums[2+1:]...)
+	fmt.Println(nums)
 
-	// a := []int{1, 2}
-	// b := []int{3, 4, 5}
-	// a = append(a, b...)
-	// fmt.Println(a)
+	a := []int{1, 2}
+ b := []int{3, 4, 5}
+ a = append(a, b...)
+ fmt.Println(a)
 }
