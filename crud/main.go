@@ -51,8 +51,8 @@ func Post(w http.ResponseWriter, r *http.Request) {
 	p.ID = nextID
 	store = append(store, p)
 
-	json.NewEncoder(w).Encode(p)
 	w.WriteHeader(http.StatusCreated)
+	json.NewEncoder(w).Encode(p)
 }
 
 func GetById(w http.ResponseWriter, r *http.Request) {
