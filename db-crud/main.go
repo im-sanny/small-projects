@@ -37,6 +37,13 @@ func Get(w http.ResponseWriter, r *http.Request) {
 		people = append(people, p)
 	}
 
+	// Check for errors from iterating over rows
+	if err := rows.Err(); err != nil {
+		log.Printf("error iterating rows: %v", err)
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(people); err != nil {
 		log.Printf("failed to encode response %v", err)
