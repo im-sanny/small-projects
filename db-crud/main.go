@@ -1,8 +1,10 @@
 package main
 
 import (
+	"database/sql"
 	"db-crud/db"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -52,13 +54,29 @@ func Get(w http.ResponseWriter, r *http.Request) {
 
 func GetById(w http.ResponseWriter, r *http.Request) {
 	idStr := r.PathValue("id")
-	c, _ := strconv.Atoi(idStr)
+	id, err := strconv.Atoi(idStr)
+	if err != nil {
+		http.Error(w, "Invalid ID format", http.StatusBadRequest)
+		return
+	}
 
-	var m Person
-	db.DB.QueryRow(`SELECT id, name, age, details FROM people WHERE id=$1`,
-		c,
-	).Scan(&m.ID, &m.Name, &m.Age, &m.Details)
-	json.NewEncoder(w).Encode(m)
+	var p Person
+	err = db.DB.QueryRow(`SELECT id, name, age, details FROM people WHERE id=$1`, id).Scan(
+		&p.ID, &p.Name, &p.Age, &p.Details)
+
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			http.Error(w, "Person not found!", http.StatusNotFound)
+			return
+		}
+		http.Error(w, "Database query failed", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(p); err != nil {
+		log.Printf("Failed to encode response %v", err)
+	}
 }
 
 func Post(w http.ResponseWriter, r *http.Request) {
