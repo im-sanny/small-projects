@@ -80,19 +80,30 @@ func GetById(w http.ResponseWriter, r *http.Request) {
 }
 
 func Post(w http.ResponseWriter, r *http.Request) {
-	var m Person
-	json.NewDecoder(r.Body).Decode(&m)
+	var p Person
+	if err := json.NewDecoder(r.Body).Decode(&p); err != nil {
+		http.Error(w, "Invalid JSON format", http.StatusBadRequest)
+		return
+	}
 
 	err := db.DB.QueryRow(`
 	INSERT INTO people(name, age, details)
 	VALUES ($1, $2, $3)
 	RETURNING id;
-	`, m.Name, m.Age, m.Details).Scan(&m.ID)
+	`, p.Name, p.Age, p.Details).Scan(&p.ID)
 
 	if err != nil {
-		fmt.Println(err)
+		log.Printf("Database insert failed: %v", err)
+		http.Error(w, "Failed to create person", http.StatusInternalServerError)
+		return
 	}
-	json.NewEncoder(w).Encode(m)
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+
+	if err := json.NewEncoder(w).Encode(p); err != nil {
+		log.Printf("Failed to encode response %v", err)
+	}
 }
 
 func Put(w http.ResponseWriter, r *http.Request) {
