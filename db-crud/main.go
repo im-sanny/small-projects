@@ -107,19 +107,37 @@ func Post(w http.ResponseWriter, r *http.Request) {
 }
 
 func Put(w http.ResponseWriter, r *http.Request) {
-	s := r.PathValue("id")
-	c, _ := strconv.Atoi(s)
-
-	var m Person
-	json.NewDecoder(r.Body).Decode(&m)
-	err := db.DB.QueryRow(`
-	UPDATE people SET name=$1, age=$2, details=$3 WHERE id=$4
-	RETURNING id, name, age, details;
-	`, m.Name, m.Age, m.Details, c).Scan(&m.ID, &m.Name, &m.Age, &m.Details)
+	idStr := r.PathValue("id")
+	id, err := strconv.Atoi(idStr)
 	if err != nil {
-		fmt.Println(err)
+		http.Error(w, "Invalid ID format", http.StatusBadRequest)
+		return
 	}
-	json.NewEncoder(w).Encode(m)
+
+	var p Person
+	if err := json.NewDecoder(r.Body).Decode(&p); err != nil {
+		http.Error(w, "Invalid JSON format", http.StatusBadRequest)
+		return
+	}
+
+	err = db.DB.QueryRow(`
+	UPDATE people SET name=$1, age=$2,
+	details=$3 WHERE id=$4
+	RETURNING id, name, age, details;
+	`, p.Name, p.Age, p.Details, id).Scan(&p.ID, &p.Name, &p.Age, &p.Details)
+
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			http.Error(w, "Person not found", http.StatusNotFound)
+			return
+		}
+		log.Printf("Database update failed: %v", err)
+		http.Error(w, "Failed to update the person", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(p)
 }
 
 func Patch(w http.ResponseWriter, r *http.Request) {
