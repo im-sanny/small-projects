@@ -178,7 +178,6 @@ func Patch(w http.ResponseWriter, r *http.Request) {
 }
 
 func Delete(w http.ResponseWriter, r *http.Request) {
-	var err error
 	idStr := r.PathValue("id")
 	id, err := strconv.Atoi(idStr)
 	if err != nil {
@@ -204,6 +203,8 @@ func Delete(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Person not found", http.StatusNotFound)
 		return
 	}
+
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func main() {
