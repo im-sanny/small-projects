@@ -7,13 +7,21 @@ import (
 )
 
 func formHandler(w http.ResponseWriter, r *http.Request) {
-	if err := r.ParseForm(); err != nil {
-		fmt.Fprintf(w, "ParseForm() err: %v", err)
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not supported", http.StatusMethodNotAllowed)
 		return
 	}
-	fmt.Fprintf(w, "POST request successful")
+
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, fmt.Sprintf("ParseForm() err: %v", err), http.StatusBadRequest)
+		return
+	}
+
 	name := r.FormValue("name")
 	address := r.FormValue("address")
+
+	w.Header().Set("Content-Type", "text/plain")
+	fmt.Fprintf(w, "POST request successful\n")
 	fmt.Fprintf(w, "name = %s\n", name)
 	fmt.Fprintf(w, "address = %s\n", address)
 }
