@@ -31,10 +31,12 @@ func helloHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	}
-	if r.Method != "GET" {
-		http.Error(w, "method not supported", http.StatusNotFound)
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not supported", http.StatusMethodNotAllowed)
 		return
 	}
+
+	w.Header().Set("Content-Type", "text/plain")
 	fmt.Fprintf(w, "hello!")
 }
 
