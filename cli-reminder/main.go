@@ -20,16 +20,25 @@ const (
 
 func main() {
 	if len(os.Args) < 3 {
-		fmt.Printf("Usage:%s <hh:mm> <text message \n>", os.Args[0])
+		fmt.Fprintf(os.Stderr, "Usage: %s <time> <message>\n", os.Args[0])
+		fmt.Fprintf(os.Stderr, "Example: %s \"14:30\" \"Take a break\"\n", os.Args[0])
 		os.Exit(1)
 	}
+
+	timeStr := os.Args[1]
+	message := strings.Join(os.Args[2:], " ")
+
+	if message == "" {
+		fmt.Fprintf(os.Stderr, "Error: message cannot be empty\n")
+		os.Exit(1)
+	}
+
 	now := time.Now()
 	w := when.New(nil)
 	w.Add(en.All...)
 	w.Add(common.All...)
 
-	t, err := w.Parse(os.Args[1], now)
-
+	t, err := w.Parse(timeStr, now)
 	if err != nil {
 		fmt.Println(err)
 		os.Exit(2)
