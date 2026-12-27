@@ -40,17 +40,17 @@ func main() {
 
 	t, err := w.Parse(timeStr, now)
 	if err != nil {
-		fmt.Println(err)
+		fmt.Fprintf(os.Stderr, "Error parsing time '%s': %v\n", timeStr, err)
 		os.Exit(2)
 	}
 
 	if t == nil {
-		fmt.Printf("unable to parse time!")
+		fmt.Fprintf(os.Stderr, "Error: unable to parse time '%s'. Use format like '14:30' or 'in 5 minutes'\n", timeStr)
 		os.Exit(2)
 	}
 
 	if now.After(t.Time) {
-		fmt.Println("set a future time")
+		fmt.Fprintf(os.Stderr, "Error: specified time is in the past. Please set a future time.\n")
 		os.Exit(3)
 	}
 
