@@ -13,23 +13,11 @@ import (
 	"github.com/olebedev/when/rules/en"
 )
 
-const (
-	markName  = "Golang_ Reminder"
-	markValue = "1"
-)
+const markEnv = "REMINDER_MARKED"
 
 func main() {
 	if len(os.Args) < 3 {
 		fmt.Fprintf(os.Stderr, "Usage: %s <time> <message>\n", os.Args[0])
-		fmt.Fprintf(os.Stderr, "Example: %s \"14:30\" \"Take a break\"\n", os.Args[0])
-		os.Exit(1)
-	}
-
-	timeStr := os.Args[1]
-	message := strings.Join(os.Args[2:], " ")
-
-	if message == "" {
-		fmt.Fprintf(os.Stderr, "Error: message cannot be empty\n")
 		os.Exit(1)
 	}
 
@@ -38,39 +26,38 @@ func main() {
 	w.Add(en.All...)
 	w.Add(common.All...)
 
-	t, err := w.Parse(timeStr, now)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error parsing time '%s': %v\n", timeStr, err)
-		os.Exit(2)
-	}
-
-	if t == nil {
-		fmt.Fprintf(os.Stderr, "Error: unable to parse time '%s'. Use format like '14:30' or 'in 5 minutes'\n", timeStr)
+	t, err := w.Parse(os.Args[1], now)
+	if err != nil || t == nil {
+		fmt.Fprintf(os.Stderr, "Error: cannot parse time '%s'\n", os.Args[1])
 		os.Exit(2)
 	}
 
 	if now.After(t.Time) {
-		fmt.Fprintf(os.Stderr, "Error: specified time is in the past. Please set a future time.\n")
+		fmt.Fprintf(os.Stderr, "Error: time must be in the future\n")
 		os.Exit(3)
 	}
 
 	diff := t.Time.Sub(now)
+	message := strings.Join(os.Args[2:], " ")
 
-	if os.Getenv(markName) == markValue {
+	// If already marked, this is the waiting process
+	if os.Getenv(markEnv) == "1" {
 		time.Sleep(diff)
-		err := beeep.Alert("Reminder", strings.Join(os.Args[2:], " "), " ")
-		if err != nil {
-			fmt.Println(err)
+		if err := beeep.Alert("Reminder", message, ""); err != nil {
+			fmt.Fprintf(os.Stderr, "Notification error: %v\n", err)
 			os.Exit(4)
 		}
-	} else {
-		cmd := exec.Command(os.Args[0], os.Args[1:]...)
-		cmd.Env = append(os.Environ(), fmt.Sprintf("%s=%s", markName, markValue))
-		if err := cmd.Start(); err != nil {
-			fmt.Println(err)
-			os.Exit(5)
-		}
-		fmt.Println("Reminder will be displayed After", diff.Round(time.Second))
-		os.Exit(0)
+		return
 	}
+
+	// First run: spawn a new process to wait
+	cmd := exec.Command(os.Args[0], os.Args[1:]...)
+	cmd.Env = append(os.Environ(), markEnv+"=1")
+
+	if err := cmd.Start(); err != nil {
+		fmt.Fprintf(os.Stderr, "Failed to schedule: %v\n", err)
+		os.Exit(5)
+	}
+
+	fmt.Printf("✓ Reminder set: \"%s\" in %v\n", message, diff.Round(time.Second))
 }
