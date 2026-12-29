@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 )
 
 type Todo struct {
@@ -13,125 +14,175 @@ type Todo struct {
 	Done bool
 }
 
-var keep = []Todo{
-	{ID: 1, Text: "write 10 lines of code", Done: false},
-	{ID: 2, Text: "don't waste much time in social", Done: false},
+type TodoStore struct {
+	todos  []Todo
+	nextID int
 }
-var nextId = 3
-var scanner = bufio.NewScanner(os.Stdin)
 
-func AddTodo(text string, done bool) {
-	id := nextId
-	nextId++
-	todo := Todo{
-		ID:   id,
+func NewTodoStore() *TodoStore {
+	return &TodoStore{
+		todos: []Todo{
+			{ID: 1, Text: "write 10 lines of code", Done: false},
+			{ID: 2, Text: "don't waste much time in social", Done: false},
+		},
+		nextID: 3,
+	}
+}
+
+func (ts *TodoStore) Add(text string, done bool) {
+	if strings.TrimSpace(text) == "" {
+		fmt.Println("Error: todo text cannot be empty")
+		return
+	}
+	ts.todos = append(ts.todos, Todo{
+		ID:   ts.nextID,
 		Text: text,
 		Done: done,
-	}
-	keep = append(keep, todo)
+	})
+	ts.nextID++
+	fmt.Printf("✓ Added todo #%d: %s\n", ts.nextID-1, text)
 }
 
-func UpdateTodo(id int, todo string, done bool) {
-	for i, v := range keep {
-		if v.ID == id {
-			keep[i].Text = todo
-			keep[i].Done = done
-			return
+func (ts *TodoStore) Update(id int, text string, done bool) bool {
+	for i, todo := range ts.todos {
+		if todo.ID == id {
+			if strings.TrimSpace(text) != "" {
+				ts.todos[i].Text = text
+			}
+			ts.todos[i].Done = done
+			fmt.Printf("✓ Updated todo #%d\n", id)
+			return true
 		}
 	}
+	fmt.Printf("Error: todo #%d not found\n", id)
+	return false
 }
 
-func ListTodo() []Todo {
-	return keep
+func (ts *TodoStore) List() {
+	if len(ts.todos) == 0 {
+		fmt.Println("No todos yet!")
+		return
+	}
+	fmt.Println("\n=== YOUR TODOS ===")
+	for _, todo := range ts.todos {
+		status := "☐"
+		if todo.Done {
+			status = "✓"
+		}
+		fmt.Printf("[%s] #%d: %s\n", status, todo.ID, todo.Text)
+	}
 }
 
 // A slice expression is [start:end]
 // [:i] = give me everything from beginning up to i, but don't include i
 // [i:] give me everything starting at index i.
-func DeleteTodo(id int) int {
-	for i, v := range keep {
-		if v.ID == id {
-			keep = append(keep[:i], keep[i+1:]...)
-			return id
+func (ts *TodoStore) Delete(id int) bool {
+	for i, todo := range ts.todos {
+		if todo.ID == id {
+			ts.todos = append(ts.todos[:i], ts.todos[i+1:]...)
+			fmt.Printf("✓ Deleted todo #%d\n", id)
+			return true
 		}
 	}
-	return id
+	fmt.Printf("Error: todo #%d not found\n", id)
+	return false
 }
 
-func readString(scanner *bufio.Scanner) string {
+func readLine(scanner *bufio.Scanner) string {
 	scanner.Scan()
-	text := scanner.Text()
-	return text
+	return scanner.Text()
 }
 
 func readInt(scanner *bufio.Scanner) (int, error) {
-	scanner.Scan()
-	num, err := strconv.Atoi(scanner.Text())
-	if err != nil {
-		fmt.Println(err)
-	}
-	return num, err
+	line := readLine(scanner)
+	return strconv.Atoi(strings.TrimSpace(line))
 }
 
 func readBool(scanner *bufio.Scanner) (bool, error) {
-	scanner.Scan()
-	bc, err := strconv.ParseBool(scanner.Text())
-	if err != nil {
-		fmt.Println(err)
+	line := strings.ToLower(strings.TrimSpace(readLine(scanner)))
+	switch line {
+	case "true", "t", "yes", "y", "1":
+		return true, nil
+	case "false", "f", "no", "n", "0":
+		return false, nil
+	default:
+		return false, fmt.Errorf("invalid boolean: %s (use true/false)", line)
 	}
-	return bc, err
 }
 
-func cli() {
+func cli(store *TodoStore) {
+	scanner := bufio.NewScanner(os.Stdin)
+
 	for {
 		fmt.Println("\n=== TODO CLI ===")
 		fmt.Println("1. Add Todo")
-		fmt.Println("2. List Todo")
+		fmt.Println("2. List Todos")
 		fmt.Println("3. Delete Todo")
 		fmt.Println("4. Update Todo")
 		fmt.Println("5. Exit")
-		fmt.Println()
+		fmt.Print("\nChoose option: ")
 
-		op1, _ := readInt(scanner)
+		option, err := readInt(scanner)
+		if err != nil {
+			fmt.Println("Error: please enter a valid number")
+			continue
+		}
 
-		switch op1 {
+		switch option {
 		case 1:
-			fmt.Println("enter todo:")
-			text := readString(scanner)
+			fmt.Print("Enter todo text: ")
+			text := readLine(scanner)
 
-			fmt.Println("enter todo status, true and false only:")
-			bc, _ := readBool(scanner)
-			AddTodo(text, bc)
+			fmt.Print("Mark as done? (true/false): ")
+			done, err := readBool(scanner)
+			if err != nil {
+				fmt.Println(err)
+				continue
+			}
+			store.Add(text, done)
 
 		case 2:
-			todos := ListTodo()
-			for _, v := range todos {
-				fmt.Println("\nID:", v.ID, "\nTodo:", v.Text, "\nStatus:", v.Done)
-			}
+			store.List()
 
 		case 3:
-			fmt.Println("enter id number to delete")
-			id, _ := readInt(scanner)
-			DeleteTodo(id)
+			fmt.Print("Enter todo ID to delete: ")
+			id, err := readInt(scanner)
+			if err != nil {
+				fmt.Println("Error: please enter a valid ID")
+				continue
+			}
+			store.Delete(id)
 
 		case 4:
-			fmt.Println("enter the todo number to update")
-			id, _ := readInt(scanner)
+			fmt.Print("Enter todo ID to update: ")
+			id, err := readInt(scanner)
+			if err != nil {
+				fmt.Println("Error: please enter a valid ID")
+				continue
+			}
 
-			fmt.Println("enter Update todo text")
-			text := readString(scanner)
+			fmt.Print("Enter new text (leave empty to keep current): ")
+			text := readLine(scanner)
 
-			fmt.Println("enter update todo status")
-			uc, _ := readBool(scanner)
-
-			UpdateTodo(id, text, uc)
+			fmt.Print("Update status? (true/false): ")
+			done, err := readBool(scanner)
+			if err != nil {
+				fmt.Println(err)
+				continue
+			}
+			store.Update(id, text, done)
 
 		case 5:
-			os.Exit(0)
+			fmt.Println("Goodbye!")
+			return
+
+		default:
+			fmt.Println("Error: invalid option, choose 1-5")
 		}
 	}
 }
 
 func main() {
-	cli()
+	store := NewTodoStore()
+	cli(store)
 }
